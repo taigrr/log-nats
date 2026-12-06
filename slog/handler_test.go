@@ -3,7 +3,10 @@ package slog
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"log/slog"
+	"path/filepath"
+	"runtime"
 	"testing"
 	"time"
 
@@ -255,5 +258,58 @@ func TestHandler_EmptyNamespaceUsesDefault(t *testing.T) {
 	}
 	if entry.Namespace != log.DefaultNamespace {
 		t.Errorf("namespace = %q, want %q", entry.Namespace, log.DefaultNamespace)
+	}
+}
+
+// Records may arrive from adapters rather than slog.Logger. Preserve their
+// timestamp and call site, and route custom levels to the expected subject.
+func TestHandler_RecordMetadata(t *testing.T) {
+	natsConn, cleanup := startTestNATS(t)
+	defer cleanup()
+
+	var programCounters [1]uintptr
+	runtime.Callers(1, programCounters[:])
+	frame, _ := runtime.CallersFrames(programCounters[:]).Next()
+	wantFile := fmt.Sprintf("%s:%d", filepath.Base(frame.File), frame.Line)
+	wantTime := time.Date(2026, time.December, 6, 4, 30, 0, 123456789, time.FixedZone("EST", -5*60*60))
+
+	for _, test := range []struct {
+		name      string
+		level     slog.Level
+		pc        uintptr
+		file      string
+		wireLevel string
+	}{
+		{"below debug", slog.LevelDebug - 1, programCounters[0], wantFile, "DEBUG"},
+		{"between info and warn", slog.LevelInfo + 1, programCounters[0], wantFile, "INFO"},
+		{"between warn and error", slog.LevelWarn + 1, programCounters[0], wantFile, "WARN"},
+		{"above error", slog.LevelError + 1, programCounters[0], wantFile, "ERROR"},
+		{"missing call site", slog.LevelInfo, 0, "???", "INFO"},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			entries := subscribeCh(t, natsConn, "logging.metadata."+test.wireLevel)
+			record := slog.NewRecord(wantTime, test.level, "adapter record", test.pc)
+			record.AddAttrs(slog.String("source", "adapter"))
+			handler := NewHandler(WithNamespace("metadata"))
+			if err := handler.Handle(context.Background(), record); err != nil {
+				t.Fatal(err)
+			}
+			entry, ok := receiveEntry(entries, time.Second)
+			if !ok {
+				t.Fatal("timed out waiting for record on expected level subject")
+			}
+			if !entry.Timestamp.Equal(wantTime) {
+				t.Errorf("timestamp = %v, want %v", entry.Timestamp, wantTime)
+			}
+			if entry.File != test.file {
+				t.Errorf("file = %q, want %q", entry.File, test.file)
+			}
+			if entry.Level != test.wireLevel || entry.Namespace != "metadata" {
+				t.Errorf("routing metadata = %q/%q, want metadata/%s", entry.Namespace, entry.Level, test.wireLevel)
+			}
+			if entry.Output != "adapter record source=adapter" {
+				t.Errorf("output = %q", entry.Output)
+			}
+		})
 	}
 }
