@@ -391,15 +391,18 @@ func (l Logger) Fatalln(args ...any) {
 
 // Print delegates to Info
 func (l Logger) Print(args ...any) {
+	l.FileInfoDepth++
 	l.Info(args...)
 }
 
 // Printf delegates to Infof
 func (l Logger) Printf(format string, args ...any) {
+	l.FileInfoDepth++
 	l.Infof(format, args...)
 }
 
 // Println delegates to Infoln
 func (l Logger) Println(args ...any) {
+	l.FileInfoDepth++
 	l.Infoln(args...)
 }
