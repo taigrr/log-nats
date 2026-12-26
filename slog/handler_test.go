@@ -261,7 +261,6 @@ func TestHandler_EmptyNamespaceUsesDefault(t *testing.T) {
 	}
 }
 
-<<<<<<< HEAD
 // countingValue exposes repeated evaluation of attributes bound to a handler.
 type countingValue struct {
 	calls int
@@ -298,7 +297,9 @@ func TestHandler_WithAttrsResolvesOnce(t *testing.T) {
 	}
 	if value.calls != 1 {
 		t.Errorf("LogValue evaluated %d times, want 1", value.calls)
-=======
+	}
+}
+
 // Records may arrive from adapters rather than slog.Logger. Preserve their
 // timestamp and call site, and route custom levels to the expected subject.
 func TestHandler_RecordMetadata(t *testing.T) {
@@ -349,6 +350,5 @@ func TestHandler_RecordMetadata(t *testing.T) {
 				t.Errorf("output = %q", entry.Output)
 			}
 		})
->>>>>>> origin/cd/entry-wire-tests-20261206
 	}
 }
