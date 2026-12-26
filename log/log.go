@@ -511,17 +511,20 @@ func Fatalln(args ...any) {
 
 // Print delegates to Info
 func Print(args ...any) {
-	Info(args...)
+	logger := Logger{Namespace: DefaultNamespace, FileInfoDepth: 1}
+	logger.Info(args...)
 }
 
 // Printf delegates to Infof
 func Printf(format string, args ...any) {
-	Infof(format, args...)
+	logger := Logger{Namespace: DefaultNamespace, FileInfoDepth: 1}
+	logger.Infof(format, args...)
 }
 
 // Println delegates to Infoln
 func Println(args ...any) {
-	Infoln(args...)
+	logger := Logger{Namespace: DefaultNamespace, FileInfoDepth: 1}
+	logger.Infoln(args...)
 }
 
 // fileInfo for getting which line in which file
